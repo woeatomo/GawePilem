@@ -1,6 +1,6 @@
 import { ProviderError } from '@atomo/ai-gateway';
 import type { MediaJobData } from '@atomo/db';
-import { muxCommand, outputSize, planSegments, remoteCommand, sliceTimeline, timelineDuration, timelineSchema, toAss, type Quality, type RemoteAsset, type Timeline } from '@atomo/timeline';
+import { captionStyleSchema, defaultCaptionStyle, muxCommand, outputSize, planSegments, remoteCommand, sliceTimeline, timelineDuration, timelineSchema, toAss, type Quality, type RemoteAsset, type Timeline } from '@atomo/timeline';
 import type { Ctx } from '../ctx';
 import { renderOpts } from '../render-limits';
 import { beginJob, failJob, loadRunningJob, progress, succeedJob } from '../job';
@@ -53,8 +53,10 @@ export async function render(ctx: Ctx, d: Extract<MediaJobData, { kind: 'render'
     // Watermark paket Free ditulis ke ASS (libass punya font cadangan), bukan drawtext yang gagal bila server render tanpa font default.
     const subsFor = async (tl: Timeline, name: string) => {
       const watermark = plan === 'free' ? { text: 'Pilem Studio', untilSec: timelineDuration(tl) } : undefined;
-      if (!tl.tracks.subtitle.length && !watermark) return undefined;
-      const ass = toAss(tl.tracks.subtitle, size, { karaoke: r.aspect_ratio === '9:16', ...(watermark ? { watermark } : {}) });
+      const parsed = captionStyleSchema.safeParse(r.caption_style);
+      const style = parsed.success ? parsed.data : defaultCaptionStyle(r.aspect_ratio);
+      if ((!tl.tracks.subtitle.length || style === 'none') && !watermark) return undefined;
+      const ass = toAss(tl.tracks.subtitle, size, { style, ...(watermark ? { watermark } : {}) });
       return putBytes(ctx, `${r.workspace_id}/renders/${r.id}/${name}.ass`, ass, 'text/plain');
     };
 

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { NextResponse } from 'next/server';
 import { chargeAndEnqueue, jobFail, type Json } from '@atomo/db';
-import { timelineSchema } from '@atomo/timeline';
+import { captionStyleSchema, timelineSchema } from '@atomo/timeline';
 import { getSession } from '@/lib/auth';
 import { buildTimeline } from '@/lib/assemble';
 import { jsonError } from '@/lib/http';
@@ -22,6 +22,7 @@ export async function POST(req: Request) {
   if (!s) return jsonError(401, 'unauthorized', 'Silakan masuk dulu.');
   if (await rateLimit(`render:${s.userId}`, 6, 60)) return jsonError(429, 'rate_limited', 'Terlalu sering render. Coba lagi sebentar.');
   const p = z.object({ projectId: z.string().uuid(), episode: z.number().int().positive(), quality: z.enum(['480p', '720p', '1080p']), idempotencyKey: z.string().min(8), mode: z.enum(['auto', 'latest']).default('latest'),
+    captionStyle: captionStyleSchema.optional(),
     teaser: z.object({ start: z.number().min(0), end: z.number().positive(), aspect: z.enum(['9:16', '16:9', '1:1']).default('9:16'), reframe: z.enum(['crop', 'blur']).default('blur') }).optional(),
   }).safeParse(await req.json().catch(() => null));
   if (!p.success) return jsonError(400, 'bad_request', 'Body tidak valid');
@@ -58,7 +59,7 @@ export async function POST(req: Request) {
   const { data: r, error: re } = await admin
     .from('renders')
     .insert({
-      episode_id: b.episode.id, workspace_id: b.project.workspace_id, timeline_id: tl.id, resolution: p.data.quality, status: 'queued',
+      episode_id: b.episode.id, workspace_id: b.project.workspace_id, timeline_id: tl.id, resolution: p.data.quality, status: 'queued', caption_style: p.data.captionStyle ?? null,
       ...(t
         ? { variant: 'teaser', aspect_ratio: t.aspect, range_start: t.start, range_end: t.end, reframe: t.aspect === b.project.aspect_ratio ? 'crop' : t.reframe }
         : { variant: 'master', aspect_ratio: b.project.aspect_ratio }),

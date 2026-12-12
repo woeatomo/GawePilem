@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import type { EditProposal, Timeline } from '@atomo/timeline';
-import { clipStarts } from '@atomo/timeline';
+import type { CaptionStyle, EditProposal, Timeline } from '@atomo/timeline';
+import { CAPTION_STYLE_LABEL, clipStarts, defaultCaptionStyle } from '@atomo/timeline';
 import { acceptTimelineEdit, reassembleTimeline, restoreTimeline } from '@/app/actions';
 import { AIButton } from '@/components/use-ai';
 import { fmt1, timecode, useToast } from '@/components/ui';
@@ -38,6 +38,8 @@ export function EditorPanel(p: {
   const [pending, start] = useTransition();
   const [quality, setQuality] = useState<'480p' | '720p' | '1080p'>(p.plan === 'free' ? '720p' : '1080p');
   const [busy, setBusy] = useState(false);
+  // '' = otomatis menurut rasio (per kata untuk 9:16, teks biasa untuk 16:9).
+  const [caption, setCaption] = useState<CaptionStyle | ''>('');
   const toast = useToast();
   const router = useRouter();
   const latest = p.renders.find((r) => r.status === 'ready' && r.variant === 'master');
@@ -56,7 +58,7 @@ export function EditorPanel(p: {
       const res = await fetch('/api/render', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ projectId: p.projectId, episode: p.episode, quality, mode: 'latest', idempotencyKey: crypto.randomUUID().replace(/-/g, ''), ...(teaser ? { teaser } : {}) }),
+        body: JSON.stringify({ projectId: p.projectId, episode: p.episode, quality, mode: 'latest', idempotencyKey: crypto.randomUUID().replace(/-/g, ''), ...(caption ? { captionStyle: caption } : {}), ...(teaser ? { teaser } : {}) }),
       });
       const j = (await res.json()) as { error?: { message: string }; missing?: string[] };
       if (!res.ok) toast(j.error?.message ?? 'Gagal memulai render', 'err');
@@ -73,13 +75,19 @@ export function EditorPanel(p: {
         <div>
           <p className="eyebrow">TAHAP 7/8 · EDITOR</p>
           <h1>Editor & finishing</h1>
-          <p className="lede">Timeline dirakit otomatis dari urutan shot dan VO: dialog ditempel ke shot yang tepat, shot diperpanjang bila dialog lebih panjang, subtitle gaya short-form dibuat dari naskah.</p>
+          <p className="lede">Timeline dirakit otomatis dari urutan shot dan VO: dialog ditempel ke shot yang tepat, shot diperpanjang bila dialog lebih panjang, subtitle dibuat dari naskah, dengan sorotan per kata untuk video vertikal.</p>
         </div>
         <div className="vactions">
           <select aria-label="Resolusi" value={quality} onChange={(e) => setQuality(e.target.value as typeof quality)} style={{ width: 'auto' }}>
             <option value="480p">480p (draft)</option>
             <option value="720p">720p</option>
             <option value="1080p" disabled={p.plan === 'free'}>1080p{p.plan === 'free' ? ' (Creator+)' : ''}</option>
+          </select>
+          <select aria-label="Gaya subtitle" value={caption} onChange={(e) => setCaption(e.target.value as CaptionStyle | '')} style={{ width: 'auto' }}>
+            <option value="">Subtitle: otomatis ({CAPTION_STYLE_LABEL[defaultCaptionStyle(p.aspect)].toLowerCase()})</option>
+            {(Object.keys(CAPTION_STYLE_LABEL) as CaptionStyle[]).map((k) => (
+              <option key={k} value={k}>Subtitle: {CAPTION_STYLE_LABEL[k].toLowerCase()}</option>
+            ))}
           </select>
           <button className="btn primary" onClick={() => render()} disabled={busy || !t || Boolean(active)}>
             {active ? `Merender ${active.progress}%` : busy ? 'Memulai…' : p.saved ? `Render timeline v${p.saved.version}` : 'Rakit & render MP4'}

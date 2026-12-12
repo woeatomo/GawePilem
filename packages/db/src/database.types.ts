@@ -1075,6 +1075,7 @@ export type Database = {
       renders: {
         Row: {
           aspect_ratio: Database['public']['Enums']['aspect_ratio'];
+          caption_style: string | null;
           created_at: string;
           duration_sec: number | null;
           episode_id: string;
@@ -1097,6 +1098,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           aspect_ratio: Database['public']['Enums']['aspect_ratio'];
+          caption_style?: string | null;
           created_at?: string;
           duration_sec?: number | null;
           episode_id: string;
@@ -1118,6 +1120,7 @@ export type Database = {
         };
         Update: {
           aspect_ratio?: Database['public']['Enums']['aspect_ratio'];
+          caption_style?: string | null;
           created_at?: string;
           duration_sec?: number | null;
           episode_id?: string;

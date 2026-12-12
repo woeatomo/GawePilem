@@ -221,6 +221,7 @@ Fitur AI editor: rakit otomatis dari shot list + VO, edit dengan perintah teks, 
 - [ ] Integrasi TikTok, ajukan audit YouTube dan TikTok
 - [x] AI editor dengan perintah teks (usulan operasi timeline, terima/batal, versi timeline)
 - [ ] Subtitle otomatis dari speech-to-text (sekarang subtitle diambil dari naskah)
+- [x] Subtitle animasi per kata (`captionStyle` di `packages/timeline/src/ass.ts`: word/karaoke/plain/none, kolom `renders.caption_style`, bawaan per kata untuk 9:16 & 1:1; terinspirasi reel-skills, MIT)
 - [x] Moderasi sebelum publish (prefilter teks; antrean review manual belum ada UI)
 - [x] Hapus akun & ekspor data (UU PDP)
 - [x] Halaman secret platform untuk superadmin dengan 2FA TOTP (`/admin/secrets`)
