@@ -135,7 +135,7 @@ Gateway bertanggung jawab atas:
 
 ## Editor & timeline JSON
 
-**Hybrid gerak:** setiap shot punya `motion` = `ai` (image-to-video, ditagih per detik) atau `camera` (gerak kamera virtual dari frame kunci lewat FFmpeg, tanpa biaya video AI; `camera_move`: push_in, pull_out, pan_left, pan_right, tilt_up, tilt_down, static). Template shot list menargetkan maks ±40% shot `ai`. Refund klip dihitung dari detik video AI saja.
+**Hybrid gerak:** setiap shot punya `motion` = `ai` (image-to-video, ditagih per detik), `camera` (gerak kamera virtual dari frame kunci lewat FFmpeg, tanpa biaya video AI; `camera_move`: push_in, pull_out, pan_left, pan_right, tilt_up, tilt_down, static), atau `graphic` (motion graphic dari `shots.graphic`: template `stat`/`kinetic`/`bars` di `packages/timeline/src/graphic.ts`, animasi ASS/libass di atas latar polos atau frame kunci buram, dirender Rendi, tanpa biaya video AI; aksi AI `graphic` mengisinya dan dilarang mengarang angka). Template shot list menargetkan maks ±40% shot `ai`. Shot yang ditagih sebagai video AI dicatat di `jobs.input.aiShotIds` saat enqueue; worker hanya memakai model video AI untuk shot itu dan refund klip dihitung dari detik shot tersebut.
 
 **Render per segmen:** timeline yang lebih panjang dari 1,5× `RENDER_SEGMENT_SEC` (default 120) dipecah di batas cut (`planSegments`), tiap segmen dirender video-saja (MPEG-TS) paralel di Rendi, audio master dirender sekali, lalu digabung tanpa re-encode (`muxCommand`). Status segmen di tabel `render_segments` (service role saja); gabung diklaim atomik lewat `renders.mux_claimed_at`.
 
@@ -221,6 +221,7 @@ Fitur AI editor: rakit otomatis dari shot list + VO, edit dengan perintah teks, 
 - [ ] Integrasi TikTok, ajukan audit YouTube dan TikTok
 - [x] AI editor dengan perintah teks (usulan operasi timeline, terima/batal, versi timeline)
 - [ ] Subtitle otomatis dari speech-to-text (sekarang subtitle diambil dari naskah)
+- [x] Motion graphic tanpa video AI (`motion = 'graphic'`: angka besar, teks kinetik, perbandingan batang; editor + isi dengan AI di storyboard; terinspirasi reel-skills, MIT)
 - [x] Subtitle animasi per kata (`captionStyle` di `packages/timeline/src/ass.ts`: word/karaoke/plain/none, kolom `renders.caption_style`, bawaan per kata untuk 9:16 & 1:1; terinspirasi reel-skills, MIT)
 - [x] Moderasi sebelum publish (prefilter teks; antrean review manual belum ada UI)
 - [x] Hapus akun & ekspor data (UU PDP)

@@ -1271,6 +1271,7 @@ export type Database = {
           dialog: string | null;
           duration_sec: number;
           episode_id: string;
+          graphic: Json | null;
           id: string;
           keyframe_status: Database['public']['Enums']['asset_status'];
           keyframe_url: string | null;
@@ -1296,6 +1297,7 @@ export type Database = {
           dialog?: string | null;
           duration_sec: number;
           episode_id: string;
+          graphic?: Json | null;
           id?: string;
           keyframe_status?: Database['public']['Enums']['asset_status'];
           keyframe_url?: string | null;
@@ -1320,6 +1322,7 @@ export type Database = {
           dialog?: string | null;
           duration_sec?: number;
           episode_id?: string;
+          graphic?: Json | null;
           id?: string;
           keyframe_status?: Database['public']['Enums']['asset_status'];
           keyframe_url?: string | null;

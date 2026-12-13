@@ -36,6 +36,7 @@ const OUTPUT_BUDGET: Record<Stage, number> = {
   publish_meta: 1_000,
   edit: 1_500,
   promo: 2_000,
+  graphic: 600,
 };
 
 const LANG: Record<string, string> = { id: 'Indonesia', en: 'Inggris', ms: 'Melayu', jv: 'Jawa' };

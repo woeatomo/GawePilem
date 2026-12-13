@@ -11,7 +11,7 @@ import { loadProject } from '@/lib/project';
 import { getSession, requireSession } from '@/lib/auth';
 import { parseScript } from '@/lib/project';
 import { MAX_EPISODE_SEC } from '@/lib/stages';
-import { CAMERA_MOVES, type CameraMove } from '@atomo/timeline';
+import { CAMERA_MOVES, graphicSpecSchema, type CameraMove } from '@atomo/timeline';
 import { supabaseAdmin, supabaseServer } from '@/lib/supabase/server';
 import { enqueueMedia } from '@/lib/queue';
 import { audit } from '@atomo/db';
@@ -189,15 +189,17 @@ export async function restoreScriptVersion(episodeId: string, version: number): 
 
 // ---------- storyboard ----------
 
-export async function updateShot(shotId: string, patch: { durationSec?: number; description?: string; camera?: string; approved?: boolean; motion?: 'ai' | 'camera'; cameraMove?: CameraMove }): Promise<ActionState> {
+export async function updateShot(shotId: string, patch: { durationSec?: number; description?: string; camera?: string; approved?: boolean; motion?: 'ai' | 'camera' | 'graphic'; cameraMove?: CameraMove; graphic?: unknown }): Promise<ActionState> {
   const s = await requireSession();
-  const p = z
+  const parsed = z
     .object({
       durationSec: z.number().min(1).max(15).optional(), description: z.string().max(300).optional(), camera: z.string().max(80).optional(), approved: z.boolean().optional(),
-      motion: z.enum(['ai', 'camera']).optional(), cameraMove: z.enum(CAMERA_MOVES).optional(),
+      motion: z.enum(['ai', 'camera', 'graphic']).optional(), cameraMove: z.enum(CAMERA_MOVES).optional(), graphic: graphicSpecSchema.optional(),
     })
-    .parse(patch);
-  if (p.motion !== undefined || p.cameraMove !== undefined || p.durationSec !== undefined) {
+    .safeParse(patch);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Data shot tidak valid');
+  const p = parsed.data;
+  if (p.motion !== undefined || p.cameraMove !== undefined || p.durationSec !== undefined || p.graphic !== undefined) {
     // Jangan ubah cara gerak/durasi saat klip sedang dirender: tagihan & refund dihitung dari nilai ini.
     const { data: cur } = await s.db.from('shots').select('clip_status').eq('id', shotId).single();
     if (cur?.clip_status === 'queued' || cur?.clip_status === 'running') return fail('Klip shot ini sedang dirender. Tunggu selesai dulu.');
@@ -211,6 +213,8 @@ export async function updateShot(shotId: string, patch: { durationSec?: number; 
       ...(p.approved !== undefined ? { approved: p.approved } : {}),
       ...(p.motion !== undefined ? { motion: p.motion } : {}),
       ...(p.cameraMove !== undefined ? { camera_move: p.cameraMove } : {}),
+      // Isi motion graphic berubah: klip lama tidak lagi sesuai, render ulang.
+      ...(p.graphic !== undefined ? { graphic: p.graphic as unknown as Json, clip_status: 'empty', clip_url: null, clip_progress: 0 } : {}),
     })
     .eq('id', shotId);
   if (error) return fail(error.message);

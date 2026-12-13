@@ -44,6 +44,12 @@ describe('estimasi aksi (client & server memakai fungsi yang sama)', () => {
     const hybrid = { ...ctx, shots: ctx.shots.map((s) => (s.id === 's0' ? { ...s, motion: 'camera' as const } : s)) };
     expect(quantities('clip', { shotIds: ['s0', 's1'] }, hybrid)).toEqual([{ category: 'video', quantity: 3 }]);
     expect(quantities('clip', { shotIds: ['s0'] }, hybrid)).toEqual([{ category: 'video', quantity: 0 }]);
+    // Motion graphic juga tanpa biaya video AI; mengisinya dengan AI = 1 aksi teks.
+    const gfx = { ...ctx, shots: ctx.shots.map((s) => (s.id === 's1' ? { ...s, motion: 'graphic' as const } : s)) };
+    expect(quantities('clip', { shotIds: ['s0', 's1'] }, gfx)).toEqual([{ category: 'video', quantity: 4 }]);
+    expect(quantities('graphic', { shotId: 's1' }, ctx)).toEqual([{ category: 'naskah', quantity: 1 }]);
+    expect(actionParams.graphic.safeParse({ shotId: 'bukan-uuid' }).success).toBe(false);
+    expect(actionParams.graphic.safeParse({ shotId: '00000000-0000-4000-8000-000000000000', template: 'video' }).success).toBe(false);
     const lines = dialogLines(b);
     const vo = quantities('vo', { lineIds: lines.map((l) => l.id) }, ctx);
     const e = estimate(vo.map((v) => ({ ...v, tier: 'standar' as const, billingMode: 'saldo' as const })), SEED_RATES);

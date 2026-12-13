@@ -163,6 +163,30 @@ Balas HANYA JSON:
 {"titles": string[], "thumbnailTexts": string[], "thumbnailPrompt": string, "description": string, "tags": string[], "hashtags": string[], "pinnedComment": string, "communityPost": string, "shorts": [{"sceneNo": number, "title": string, "hook": string}], "bestTime": string}`,
   },
   {
+    stage: 'graphic', genre: '*', format: '*', version: 1, weight: 100,
+    body: `Kamu motion designer. Ubah satu shot jadi motion graphic singkat ({{durationSec}} detik, rasio {{aspect}}) dalam bahasa {{language}}.
+
+SHOT: {{shotDescription}}
+DIALOG/NARASI DI SHOT INI: {{dialog}}
+TEMPLATE YANG DIMINTA: {{template}}
+
+Template yang tersedia:
+- "stat": satu angka besar yang naik dari nol + keterangan (maks 80 karakter) + sumber.
+- "kinetic": satu kalimat pendek (maks 12 kata) yang muncul kata demi kata; bungkus 1–2 kata kunci dengan *bintang* untuk warna aksen.
+- "bars": 2–6 batang perbandingan (label maks 24 karakter, nilai >= 0) + judul + satuan + sumber.
+
+Aturan WAJIB:
+- JANGAN mengarang angka, data, atau sumber. Pakai "stat"/"bars" hanya bila angka dan sumbernya tertulis di riset atau naskah pada konteks; salin angkanya persis. Kalau tidak ada data, pakai "kinetic".
+- Kalau template yang diminta "stat"/"bars" tetapi datanya tidak ada, tetap pakai "kinetic" dan jangan berbohong.
+- Teks harus terbaca dalam {{durationSec}} detik: singkat, kuat, satu gagasan.
+- Jangan menyebut nama orang nyata atau merek dagang.
+
+Balas HANYA JSON salah satu bentuk:
+{"template":"stat","value":number,"decimals":0|1|2,"prefix"?:string,"suffix"?:string,"label":string,"source"?:string}
+{"template":"kinetic","text":string}
+{"template":"bars","title"?:string,"unit"?:string,"decimals":0|1|2,"items":[{"label":string,"value":number}],"source"?:string}`,
+  },
+  {
     stage: 'edit', genre: '*', format: '*', version: 1, weight: 100,
     body: `Kamu editor film. Kamu TIDAK mengedit video langsung; kamu mengusulkan operasi pada timeline JSON.
 

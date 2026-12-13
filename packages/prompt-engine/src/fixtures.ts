@@ -159,6 +159,12 @@ export function mockResponder(req: { messages: ChatMessage[] }): string {
       return JSON.stringify(SAMPLE_META);
     case 'promo':
       return JSON.stringify(SAMPLE_PROMO);
+    case 'graphic': {
+      // Contoh aman: teks kinetik dari dialog shot (mock tidak pernah mengarang angka).
+      const dialog = /DIALOG\/NARASI DI SHOT INI: (.+)/.exec(user)?.[1]?.trim();
+      const text = dialog && dialog !== '-' ? dialog.split(/\s+/).slice(0, 10).join(' ') : 'Yang kamu lihat *bukan* yang sebenarnya terjadi.';
+      return JSON.stringify({ template: 'kinetic', text });
+    }
     case 'edit': {
       // Usulan contoh: percepat shot pertama dan beri transisi dip ke shot kedua.
       const clips = [...user.matchAll(/"shotId":"([^"]+)","in":([\d.]+),"out":([\d.]+)/g)];

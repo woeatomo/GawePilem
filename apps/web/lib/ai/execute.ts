@@ -6,7 +6,7 @@ import {
   buildPrompt, moderateText, moderationMessage, OUTPUT_SCHEMAS, sceneHeading, findModelContext,
   type CharactersOutput, type OutlineOutput, type PromoKit, type ShotlistOutput,
 } from './engine';
-import { timelineSchema, type Timeline } from '@atomo/timeline';
+import { GRAPHIC_TEMPLATE_META, graphicSpecSchema, timelineSchema, type GraphicSpec, type Timeline } from '@atomo/timeline';
 import { formatTs, sceneSpans } from '../promo';
 import type { Session } from '../auth';
 import { enqueueMedia } from '../queue';
@@ -113,7 +113,8 @@ export async function executeAction(input: ExecuteInput): Promise<ExecuteResult>
       billing: Object.fromEntries(Object.entries(settings).map(([c, st]) => [c, st!.mode])),
       provider: setting.provider,
       model: setting.model,
-      input: { params, template: action } as Record<string, unknown>,
+      // Klip: catat shot yang ditagih sebagai video AI; worker hanya memakai model video AI untuk shot ini.
+      input: { params, template: action, ...(action === 'clip' ? { aiShotIds: aiShotIds(params, b) } : {}) } as Record<string, unknown>,
       idempotencyKey: input.idempotencyKey,
       expectedTotal: est.total,
     });
@@ -245,12 +246,21 @@ function precheck(action: ActionId, p: Record<string, unknown>, b: ProjectBundle
     const ids = new Set(p.shotIds as string[]);
     const shots = b.shots.filter((s) => ids.has(s.id));
     if (shots.length !== ids.size) throw new ActionError(404, 'not_found', 'Ada shot yang tidak ditemukan.');
-    const needLock = shots.flatMap((s) => s.character_ids).filter((id) => !b.characters.find((c) => c.id === id)?.locked_at);
+    // Motion graphic tidak menggambar karakter, frame kunci opsional (hanya untuk latar).
+    const pictured = action === 'clip' ? shots.filter((s) => s.motion !== 'graphic') : shots;
+    const needLock = pictured.flatMap((s) => s.character_ids).filter((id) => !b.characters.find((c) => c.id === id)?.locked_at);
     if (needLock.length) throw new ActionError(409, 'unlocked_characters', 'Kunci wajah & suara semua karakter di shot ini dulu (tahap Cerita & karakter).');
     if (action === 'clip') {
-      if (shots.some((s) => s.keyframe_status !== 'ready')) throw new ActionError(409, 'no_keyframe', 'Buat frame kunci dulu untuk semua shot yang dipilih.');
-      if (shots.some((s) => !s.approved)) throw new ActionError(409, 'not_approved', 'Setujui storyboard shot ini dulu. Video adalah tahap termahal.');
+      if (pictured.some((s) => s.keyframe_status !== 'ready')) throw new ActionError(409, 'no_keyframe', 'Buat frame kunci dulu untuk semua shot yang dipilih.');
+      if (pictured.some((s) => !s.approved)) throw new ActionError(409, 'not_approved', 'Setujui storyboard shot ini dulu. Video adalah tahap termahal.');
+      if (shots.some((s) => s.motion === 'graphic' && !graphicSpecSchema.safeParse(s.graphic).success))
+        throw new ActionError(409, 'no_graphic', 'Lengkapi isi motion graphic dulu untuk semua shot motion graphic yang dipilih.');
     }
+  }
+  if (action === 'graphic') {
+    const shot = b.shots.find((s) => s.id === p.shotId);
+    if (!shot) throw new ActionError(404, 'not_found', 'Shot tidak ditemukan.');
+    if (shot.clip_status === 'queued' || shot.clip_status === 'running') throw new ActionError(409, 'clip_busy', 'Klip shot ini sedang dirender. Tunggu selesai dulu.');
   }
   if (action === 'edit' && !b.timeline) throw new ActionError(409, 'no_timeline', 'Rakit timeline dulu sebelum mengedit dengan perintah.');
   if (action === 'vo' && b.characters.some((c) => !c.voice_id))
@@ -261,6 +271,10 @@ function contextScenes(action: ActionId, p: Record<string, unknown>, b: ProjectB
   const n = p.sceneNo as number | undefined;
   if (action === 'scene' && n) return { scenes: [n - 1, n + 1].filter((x) => x > 0 && x <= (b.script?.content.scenes.length ?? 0)) };
   if (action === 'shotlist' && n) return { scenes: [n] };
+  if (action === 'graphic') {
+    const shot = b.shots.find((x) => x.id === p.shotId);
+    return shot ? { scenes: [shot.scene_no] } : {};
+  }
   if (action === 'shotlist' || action === 'continuity' || action === 'publish_meta' || action === 'promo') return { scenes: 'all' };
   return {};
 }
@@ -281,6 +295,15 @@ function promptVars(action: ActionId, p: Record<string, unknown>, b: ProjectBund
       return { sceneNo: n, instruction: p.instruction as string, sceneText: scenes[n - 1]?.body ?? '' };
     case 'edit':
       return { instruction: p.instruction as string, timeline: compactTimeline(b) };
+    case 'graphic': {
+      const shot = b.shots.find((x) => x.id === p.shotId);
+      return {
+        durationSec: Number(shot?.duration_sec ?? 4),
+        shotDescription: shot?.description ?? '',
+        dialog: shot?.dialog?.trim() || '-',
+        template: (p.template as string | undefined) ?? 'bebas (pilih yang paling cocok)',
+      };
+    }
     case 'promo': {
       const t = b.timeline && timelineSchema.safeParse(b.timeline.data);
       const spans = t && t.success ? sceneSpans(t.data, new Map(b.shots.map((x) => [x.id, x.scene_no]))) : [];
@@ -317,6 +340,12 @@ function compactTimeline(b: ProjectBundle): string {
     music: t.tracks.music.map((m) => ({ id: m.assetId, gainDb: m.gainDb, duck: m.duckUnderDialog })),
     subtitle: t.tracks.subtitle.map((x, i) => ({ index: i, start: x.start, end: x.end, text: x.text })),
   });
+}
+
+/** Shot yang ditagih sebagai video AI pada aksi klip (sama dengan dasar estimasi). */
+function aiShotIds(p: Record<string, unknown>, b: ProjectBundle): string[] {
+  const ids = new Set(p.shotIds as string[]);
+  return b.shots.filter((s) => ids.has(s.id) && s.motion !== 'camera' && s.motion !== 'graphic').map((s) => s.id);
 }
 
 function mediaJob(action: ActionId, p: Record<string, unknown>, jobId: string, workspaceId: string, episodeId: string) {
@@ -426,6 +455,15 @@ async function persistStructured(action: ActionId, p: Record<string, unknown>, b
       const { error } = await s.db.from('episodes').update({ promo: data as Json }).eq('id', b.episode.id);
       if (error) throw new Error(error.message);
       return `${(data as PromoKit).titles.length} judul, ${(data as PromoKit).shorts.length} kandidat Shorts`;
+    }
+    case 'graphic': {
+      // Tema & latar pilihan kreator dipertahankan; AI hanya mengisi template dan isinya.
+      const shot = b.shots.find((x) => x.id === p.shotId);
+      const prev = graphicSpecSchema.safeParse(shot?.graphic);
+      const spec = graphicSpecSchema.parse({ ...(data as GraphicSpec), ...(prev.success ? { theme: prev.data.theme, backdrop: prev.data.backdrop } : {}) });
+      const { error } = await s.db.from('shots').update({ graphic: spec as unknown as Json, motion: 'graphic' }).eq('id', p.shotId as string);
+      if (error) throw new Error(error.message);
+      return `motion graphic ${GRAPHIC_TEMPLATE_META[spec.template].label.toLowerCase()}`;
     }
     case 'edit':
       // Usulan tidak langsung diterapkan: kreator menerima atau membatalkan di editor.

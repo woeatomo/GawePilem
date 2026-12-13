@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { CAMERA_MOVES, editProposalSchema } from '@atomo/timeline';
+import { CAMERA_MOVES, editProposalSchema, graphicSpecSchema } from '@atomo/timeline';
 
-export const STAGES = ['research', 'characters', 'outline', 'scene', 'rewrite', 'shotlist', 'continuity', 'publish_meta', 'edit', 'promo'] as const;
+export const STAGES = ['research', 'characters', 'outline', 'scene', 'rewrite', 'shotlist', 'continuity', 'publish_meta', 'edit', 'promo', 'graphic'] as const;
 export const stageSchema = z.enum(STAGES);
 export type Stage = z.infer<typeof stageSchema>;
 
@@ -116,5 +116,6 @@ export const OUTPUT_SCHEMAS = {
   publish_meta: publishMetaSchema,
   edit: editProposalSchema,
   promo: promoKitSchema,
+  graphic: graphicSpecSchema,
 } as const;
 export type StructuredStage = keyof typeof OUTPUT_SCHEMAS;

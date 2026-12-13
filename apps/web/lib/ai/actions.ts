@@ -4,9 +4,10 @@
  */
 import { z } from 'zod';
 import type { Category } from '@atomo/credits';
+import { GRAPHIC_TEMPLATE_META, type GraphicTemplate } from '@atomo/timeline';
 
 export const ACTION_IDS = [
-  'research', 'characters', 'outline', 'scene', 'rewrite', 'shotlist', 'continuity', 'publish_meta', 'edit', 'promo',
+  'research', 'characters', 'outline', 'scene', 'rewrite', 'shotlist', 'continuity', 'publish_meta', 'edit', 'promo', 'graphic',
   'charref', 'keyframe', 'clip', 'vo',
 ] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
@@ -23,6 +24,8 @@ export const actionParams = {
   publish_meta: z.object({}),
   promo: z.object({}),
   edit: z.object({ instruction: z.string().trim().min(3, 'Tulis perintah edit').max(400) }),
+  /** Isi motion graphic satu shot dari naskah & riset; template kosong = AI memilih. */
+  graphic: z.object({ shotId: z.string().uuid(), template: z.enum(Object.keys(GRAPHIC_TEMPLATE_META) as [GraphicTemplate, ...GraphicTemplate[]]).optional() }),
   charref: z.object({ characterId: z.string().uuid() }),
   // Episode 20 menit ±300 shot & ±400 baris dialog.
   keyframe: z.object({ shotIds: z.array(z.string().uuid()).min(1).max(400) }),
@@ -42,6 +45,7 @@ export const ACTION_META: Record<ActionId, { label: string; kind: 'stream' | 'st
   publish_meta: { label: 'Metadata publish', kind: 'structured', jobType: 'text' },
   promo: { label: 'Kit promosi', kind: 'structured', jobType: 'text' },
   edit: { label: 'Usulan edit AI', kind: 'structured', jobType: 'text' },
+  graphic: { label: 'Isi motion graphic', kind: 'structured', jobType: 'text' },
   charref: { label: 'Reference image karakter', kind: 'media', jobType: 'image' },
   keyframe: { label: 'Frame kunci', kind: 'media', jobType: 'image' },
   clip: { label: 'Image to video', kind: 'media', jobType: 'video' },
@@ -53,8 +57,8 @@ export const CHARREF_ANGLES = ['depan', '3/4', 'samping', 'full'] as const;
 
 export interface QuantityContext {
   sceneCount: number;
-  /** motion 'camera' dirender sebagai gerak kamera dari frame kunci: tidak memotong kredit video. */
-  shots: { id: string; durationSec: number; motion?: 'ai' | 'camera' }[];
+  /** Hanya motion 'ai' yang memotong kredit video; 'camera' (gerak kamera) dan 'graphic' (motion graphic) dirender FFmpeg tanpa biaya video AI. */
+  shots: { id: string; durationSec: number; motion?: 'ai' | 'camera' | 'graphic' }[];
   lines: { id: string; estimatedSec: number }[];
 }
 
@@ -69,6 +73,7 @@ export function quantities(action: ActionId, params: unknown, ctx: QuantityConte
     case 'publish_meta':
     case 'promo':
     case 'edit':
+    case 'graphic':
       return [{ category: 'naskah', quantity: 1 }];
     case 'shotlist':
       return [{ category: 'naskah', quantity: (params as ActionParams<'shotlist'>).sceneNo ? 1 : Math.max(1, ctx.sceneCount) }];
@@ -78,7 +83,7 @@ export function quantities(action: ActionId, params: unknown, ctx: QuantityConte
       return [{ category: 'image', quantity: (params as ActionParams<'keyframe'>).shotIds.length }];
     case 'clip': {
       const ids = new Set((params as ActionParams<'clip'>).shotIds);
-      const sec = ctx.shots.filter((s) => ids.has(s.id) && s.motion !== 'camera').reduce((a, s) => a + s.durationSec, 0);
+      const sec = ctx.shots.filter((s) => ids.has(s.id) && (s.motion ?? 'ai') === 'ai').reduce((a, s) => a + s.durationSec, 0);
       return [{ category: 'video', quantity: Math.ceil(sec) }];
     }
     case 'vo': {

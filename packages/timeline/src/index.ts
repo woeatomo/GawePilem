@@ -6,3 +6,4 @@ export * from './compile';
 export * from './slice';
 export * from './remote';
 export * from './segments';
+export * from './graphic';

@@ -5,12 +5,13 @@ import { useState, useTransition } from 'react';
 import { approveAllShots, deleteShot, moveShot, updateShot } from '@/app/actions';
 import { AIButton, BatchAIButton } from '@/components/use-ai';
 import { fmt1, timecode, useToast } from '@/components/ui';
-import { CAMERA_MOVES, type CameraMove } from '@atomo/timeline';
+import { CAMERA_MOVES, type CameraMove, type GraphicSpec } from '@atomo/timeline';
+import { GraphicEditor, GraphicPreview, initialGraphic } from './graphic';
 
 export interface ShotView {
   id: string; no: number; sceneNo: number; type: string; camera: string; durationSec: number; description: string; dialog: string | null;
   characters: string[]; unlocked: boolean; keyframeUrl: string | null; keyframeStatus: string; approved: boolean; clipStatus: string;
-  motion: 'ai' | 'camera'; cameraMove: CameraMove;
+  motion: 'ai' | 'camera' | 'graphic'; cameraMove: CameraMove; graphic: GraphicSpec | null;
 }
 
 export const MOVE_LABEL: Record<CameraMove, string> = {
@@ -76,7 +77,7 @@ export function StoryboardPanel(p: { projectId: string; episodeId: string; episo
             <div className="stat"><small>Durasi total</small><b>{timecode(total)}</b><span>{fmt1(total)} detik</span></div>
             <div className="stat"><small>Frame kunci</small><b>{p.shots.filter((s) => s.keyframeStatus === 'ready').length}/{p.shots.length}</b><span>siap</span></div>
             <div className="stat"><small>Disetujui</small><b>{approved}/{p.shots.length}</b><span>siap render video</span></div>
-            <div className="stat"><small>Video AI</small><b>{aiPct}%</b><span>{fmt1(aiSec)} dtk AI · {fmt1(total - aiSec)} dtk kamera gratis</span></div>
+            <div className="stat"><small>Video AI</small><b>{aiPct}%</b><span>{fmt1(aiSec)} dtk AI · {fmt1(total - aiSec)} dtk kamera / motion graphic gratis</span></div>
           </div>
           <p className="small muted">
             <b style={{ color: 'var(--text)' }}>Hybrid gerak:</b> shot <span className="pill acc">Video AI</span> dihidupkan model image-to-video (ditagih per detik).
@@ -100,7 +101,9 @@ export function StoryboardPanel(p: { projectId: string; episodeId: string; episo
             {shown.map((s) => (
               <article className="shot" key={s.id}>
                 <div className={`frame ${ratioClass(p.aspect)}`}>
-                  {s.keyframeUrl ? (
+                  {s.motion === 'graphic' && s.graphic ? (
+                    <GraphicPreview spec={s.graphic} keyframeUrl={s.keyframeUrl} />
+                  ) : s.keyframeUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={s.keyframeUrl} alt={s.description} loading="lazy" />
                   ) : (
@@ -118,12 +121,14 @@ export function StoryboardPanel(p: { projectId: string; episodeId: string; episo
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap' }} role="group" aria-label={`Cara gerak shot ${s.no}`}>
                     <button className={`btn sm ${s.motion === 'ai' ? 'primary' : 'ghost'}`} aria-pressed={s.motion === 'ai'} disabled={pending || busy(s)} onClick={() => s.motion !== 'ai' && act(() => updateShot(s.id, { motion: 'ai' }))}>Video AI</button>
                     <button className={`btn sm ${s.motion === 'camera' ? 'primary' : 'ghost'}`} aria-pressed={s.motion === 'camera'} disabled={pending || busy(s)} onClick={() => s.motion !== 'camera' && act(() => updateShot(s.id, { motion: 'camera' }))}>Gerak kamera</button>
+                    <button className={`btn sm ${s.motion === 'graphic' ? 'primary' : 'ghost'}`} aria-pressed={s.motion === 'graphic'} disabled={pending || busy(s)} title="Angka, teks kinetik, atau grafik batang. Tanpa biaya video AI." onClick={() => s.motion !== 'graphic' && act(() => updateShot(s.id, { motion: 'graphic', ...(s.graphic ? {} : { graphic: initialGraphic(s.dialog) }) }))}>Motion graphic</button>
                     {s.motion === 'camera' && (
                       <select aria-label={`Gerak kamera shot ${s.no}`} value={s.cameraMove} disabled={pending || busy(s)} onChange={(e) => act(() => updateShot(s.id, { cameraMove: e.target.value as CameraMove }))} style={{ width: 'auto', padding: '2px 6px' }}>
                         {CAMERA_MOVES.map((m) => <option key={m} value={m}>{MOVE_LABEL[m]}</option>)}
                       </select>
                     )}
                   </div>
+                  {s.motion === 'graphic' && s.graphic && <GraphicEditor key={JSON.stringify(s.graphic)} shotId={s.id} spec={s.graphic} disabled={pending || busy(s)} />}
                   <p>{s.description}</p>
                   {s.dialog && <p style={{ color: 'var(--text)', fontStyle: 'italic' }}>“{s.dialog}”</p>}
                   {s.characters.length > 0 && <p className="small faint">{s.characters.join(', ')}</p>}

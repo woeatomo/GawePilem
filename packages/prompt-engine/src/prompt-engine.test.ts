@@ -20,7 +20,7 @@ describe('buildPrompt', () => {
 
   it('selalu menyisipkan guardrail IP & orang nyata, dan konteks', () => {
     for (const stage of STAGES) {
-      const p = buildPrompt({ stage, project, vars: { topic: 'kos tua', sceneNo: 1, sceneSummary: 'x', instruction: 'x', sceneText: 'x', episodeNumber: 1 } });
+      const p = buildPrompt({ stage, project, vars: { topic: 'kos tua', sceneNo: 1, sceneSummary: 'x', instruction: 'x', sceneText: 'x', episodeNumber: 1, durationSec: 4, shotDescription: 'x', dialog: 'x', template: 'bebas' } });
       expect(p.messages[0]!.content).toContain(GUARDRAILS);
       expect(p.messages[0]!.content).toContain(`[stage:${stage}]`);
       expect(p.messages[1]!.content).toContain('SHEET KARAKTER');
@@ -122,6 +122,14 @@ describe('fixture mock valid terhadap skema', () => {
     expect(mockResponder(req('scene', 'Tulis scene 2 lengkap'))).toContain('KAMAR 6');
     const edit = OUTPUT_SCHEMAS.edit.parse(JSON.parse(mockResponder(req('edit', '[{"shotId":"a","in":0,"out":5},{"shotId":"b","in":0,"out":3}]'))));
     expect(edit.ops).toEqual([{ op: 'trim', shotId: 'a', out: 4 }, { op: 'transition', shotId: 'b', transition: 'dip' }]);
+  });
+
+  it('motion graphic: mock memakai teks dialog dan tidak mengarang angka', () => {
+    const g = OUTPUT_SCHEMAS.graphic.parse(JSON.parse(mockResponder(req('graphic', 'DIALOG/NARASI DI SHOT INI: Jangan jawab ketukan ketiga.\n'))));
+    expect(g).toMatchObject({ template: 'kinetic', text: 'Jangan jawab ketukan ketiga.' });
+    const p = buildPrompt({ stage: 'graphic', project, vars: { durationSec: 4, shotDescription: 'x', dialog: '-', template: 'stat' } });
+    expect(p.messages[1]!.content).toContain('JANGAN mengarang angka');
+    expect(p.structured).toBe(true);
   });
 
   it('shotType dinormalisasi', () => {

@@ -1,7 +1,7 @@
 import { ProviderError, type CharacterReference } from '@atomo/ai-gateway';
 import { chunks, type MediaJobData, type Row } from '@atomo/db';
 import { extractDialog, findStyle } from '@atomo/prompt-engine';
-import { stillToClipCommand, type CameraMove, type Quality, type Timeline } from '@atomo/timeline';
+import { graphicClipCommand, graphicSpecSchema, graphicToAss, outputSize, stillToClipCommand, type CameraMove, type Quality, type Timeline } from '@atomo/timeline';
 import type { Ctx } from '../ctx';
 import { renderOpts } from '../render-limits';
 import { beginJob, deadlineFrom, failJob, loadRunningJob, progress, succeedJob } from '../job';
@@ -143,6 +143,7 @@ export async function clips(ctx: Ctx, d: Extract<MediaJobData, { kind: 'clip' }>
     const setting = await ctx.settingFor(job.workspace_id, 'video', job);
     const resolution = ({ hemat: '480p', standar: '720p', premium: '1080p' } as const)[setting.tier];
     const gw = await ctx.gateway();
+    const billed = billedAiShots(job.input);
     for (const [i, id] of d.shotIds.entries()) {
       if (late()) {
         await ctx.send({ ...d, shotIds: d.shotIds.slice(i), acc: d.acc ?? { done: 0, failed: 0, failedSec: 0 } });
@@ -151,9 +152,17 @@ export async function clips(ctx: Ctx, d: Extract<MediaJobData, { kind: 'clip' }>
       const s = shots.find((x) => x.id === id);
       if (!s) continue;
       try {
+        const mode = effectiveMotion(s, billed);
+        if (mode === 'graphic') {
+          // Motion graphic: tidak butuh frame kunci (latar polos) dan tidak memakai model video AI.
+          await ctx.admin.from('shots').update({ clip_status: 'running', clip_progress: 5 }).eq('id', s.id);
+          await submitGraphicClip(ctx, { jobId: job.id, workspaceId: job.workspace_id, shot: s, aspect: p.aspect_ratio, quality: resolution === '1080p' ? '1080p' : '720p' });
+          continue;
+        }
+        if (mode === 'unbilled') throw new ProviderError('Cara gerak shot berubah ke video AI setelah estimasi biaya. Render ulang shot ini.', 'jobs', 'bad_request');
         if (!s.approved || !s.keyframe_url) throw new ProviderError('Shot belum disetujui atau belum punya frame kunci', 'jobs', 'bad_request');
         await ctx.admin.from('shots').update({ clip_status: 'running', clip_progress: 5 }).eq('id', s.id);
-        if (s.motion === 'camera') {
+        if (mode === 'camera') {
           // Hybrid: gerak kamera dari frame kunci, dirender FFmpeg (tanpa biaya video AI).
           await submitCameraClip(ctx, { jobId: job.id, workspaceId: job.workspace_id, shotId: s.id, imageUrl: s.keyframe_url, durationSec: Number(s.duration_sec), aspect: p.aspect_ratio, quality: resolution, move: s.camera_move as CameraMove });
           continue;
@@ -217,6 +226,34 @@ async function submitCameraClip(ctx: Ctx, o: { jobId: string; workspaceId: strin
   await ctx.send({ kind: 'ffmpeg_poll', jobId: o.jobId, workspaceId: o.workspaceId, purpose: 'clip', targetId: o.shotId, commandId, key: `${o.workspaceId}/shots/${o.shotId}/clip-${o.jobId}`, deadline: Date.now() + 15 * 60_000, startedAt: Date.now(), expectedSec: o.durationSec }, 2);
 }
 
+/** Id shot yang ditagih sebagai video AI saat job dibuat; null untuk job lama tanpa snapshot. */
+export function billedAiShots(input: unknown): Set<string> | null {
+  const ids = (input as { aiShotIds?: unknown } | null)?.aiShotIds;
+  return Array.isArray(ids) ? new Set(ids.filter((x): x is string => typeof x === 'string')) : null;
+}
+
+/**
+ * Cara gerak yang dipakai worker. Shot yang ditagih sebagai video AI tetap dirender AI (sudah dibayar);
+ * shot yang tidak ditagih tidak pernah memakai model video AI walau kolom motion diubah setelah estimasi.
+ */
+export function effectiveMotion(s: Row<'shots'>, billed: Set<string> | null): 'ai' | 'camera' | 'graphic' | 'unbilled' {
+  if (!billed) return s.motion === 'graphic' ? 'graphic' : s.motion === 'camera' ? 'camera' : 'ai';
+  if (billed.has(s.id)) return 'ai';
+  if (s.motion === 'graphic') return 'graphic';
+  return s.motion === 'camera' ? 'camera' : 'unbilled';
+}
+
+async function submitGraphicClip(ctx: Ctx, o: { jobId: string; workspaceId: string; shot: Row<'shots'>; aspect: Timeline['aspect']; quality: Quality }) {
+  const spec = graphicSpecSchema.safeParse(o.shot.graphic);
+  if (!spec.success) throw new ProviderError('Isi motion graphic shot ini belum lengkap atau tidak valid', 'jobs', 'bad_request');
+  const durationSec = Number(o.shot.duration_sec);
+  const ass = graphicToAss(spec.data, { ...outputSize(o.aspect, o.quality), durationSec });
+  const assUrl = await putBytes(ctx, `${o.workspaceId}/shots/${o.shot.id}/graphic-${o.jobId}.ass`, ass, 'text/plain');
+  const cmd = graphicClipCommand({ spec: spec.data, assUrl, frameUrl: o.shot.keyframe_url, durationSec, aspect: o.aspect, quality: o.quality, outputName: `clip-${o.shot.id}.mp4` });
+  const commandId = await (await ctx.render()).submit(cmd, renderOpts(ctx, 300, 2));
+  await ctx.send({ kind: 'ffmpeg_poll', jobId: o.jobId, workspaceId: o.workspaceId, purpose: 'clip', targetId: o.shot.id, commandId, key: `${o.workspaceId}/shots/${o.shot.id}/clip-${o.jobId}`, deadline: Date.now() + 15 * 60_000, startedAt: Date.now(), expectedSec: durationSec }, 2);
+}
+
 /** Job klip selesai bila semua shot-nya final; refund proporsional untuk detik video AI yang gagal (shot gerak kamera tidak ditagih). */
 export async function finishClipsIfDone(ctx: Ctx, jobId: string) {
   const job = await loadRunningJob(ctx, jobId);
@@ -228,7 +265,9 @@ export async function finishClipsIfDone(ctx: Ctx, jobId: string) {
     return;
   }
   if (shots.every((s) => s.clip_status === 'failed')) return void (await failJob(ctx, jobId, new ProviderError('Semua klip gagal dirender', 'video', 'unknown')));
-  const ai = shots.filter((s) => s.motion !== 'camera');
+  // Refund dihitung dari shot yang DITAGIH sebagai video AI (snapshot saat enqueue), bukan nilai motion saat ini.
+  const billed = billedAiShots(job.input);
+  const ai = billed ? shots.filter((s) => billed.has(s.id)) : shots.filter((s) => s.motion === 'ai');
   const totalSec = ai.reduce((a, s) => a + Number(s.duration_sec), 0);
   const failedSec = ai.filter((s) => s.clip_status === 'failed').reduce((a, s) => a + Number(s.duration_sec), 0);
   await succeedJob(ctx, job, { ok: shots.length, failedSec }, totalSec > 0 ? Math.round((job.cost * failedSec) / totalSec) : 0, `${failedSec} detik video gagal dirender`);

@@ -23,7 +23,7 @@ export function defaultCaptionStyle(aspect: string): CaptionStyle {
   return aspect === '9:16' || aspect === '1:1' ? 'word' : 'plain';
 }
 
-function assTime(sec: number): string {
+export function assTime(sec: number): string {
   const cs = Math.round(Math.max(0, sec) * 100);
   const h = Math.floor(cs / 360000);
   const m = Math.floor(cs / 6000) % 60;
@@ -31,12 +31,12 @@ function assTime(sec: number): string {
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`;
 }
 
-function escapeAss(text: string): string {
+export function escapeAss(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/\{/g, '(').replace(/\}/g, ')').replace(/\r?\n/g, '\\N');
 }
 
 /** Warna ASS (&HAABBGGRR) dari hex #RRGGBB. */
-function assColor(hex: string): string {
+export function assColor(hex: string): string {
   const h = hex.replace('#', '');
   return `&H00${h.slice(4, 6)}${h.slice(2, 4)}${h.slice(0, 2)}&`.toUpperCase();
 }
