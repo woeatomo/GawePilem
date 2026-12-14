@@ -124,6 +124,25 @@ describe('fixture mock valid terhadap skema', () => {
     expect(edit.ops).toEqual([{ op: 'trim', shotId: 'a', out: 4 }, { op: 'transition', shotId: 'b', transition: 'dip' }]);
   });
 
+  it('explainer: template khusus format, mock narator + shot graphic valid', () => {
+    const ex = { ...project, format: 'explainer' };
+    const r = buildPrompt({ stage: 'research', project: ex, vars: { topic: 'kenapa langit biru' } });
+    expect(r.template.format).toBe('explainer');
+    expect(r.messages[1]!.content).toContain('[pasti]');
+    const sl = buildPrompt({ stage: 'shotlist', project: ex, vars: { scope: 'HANYA scene 2', targetSec: 14 } });
+    expect(sl.template.format).toBe('explainer');
+    const shots = shotlistOutputSchema.parse(JSON.parse(mockResponder({ messages: sl.messages }))).shots;
+    expect(shots.every((x) => x.motionType !== 'ai' && x.characters.length === 0)).toBe(true);
+    expect(shots.find((x) => x.motionType === 'graphic')?.graphic?.template).toBe('stat');
+    const scene = mockResponder({ messages: buildPrompt({ stage: 'scene', project: ex, vars: { sceneNo: 2, sceneSummary: 'x' } }).messages });
+    const lines = extractDialog([scene]);
+    expect(lines.every((l) => l.character === 'NARATOR')).toBe(true);
+    // Kalimat narasi = dialog shot, supaya VO tertempel ke shot yang tepat.
+    expect(lines.map((l) => l.text)).toEqual(shots.map((x) => x.dialog));
+    // Spec graphic rusak tidak menggagalkan shot list.
+    expect(shotlistOutputSchema.parse({ shots: [{ ...shots[0], motionType: 'graphic', graphic: { template: 'stat' } }] }).shots[0]!.graphic).toBeUndefined();
+  });
+
   it('motion graphic: mock memakai teks dialog dan tidak mengarang angka', () => {
     const g = OUTPUT_SCHEMAS.graphic.parse(JSON.parse(mockResponder(req('graphic', 'DIALOG/NARASI DI SHOT INI: Jangan jawab ketukan ketiga.\n'))));
     expect(g).toMatchObject({ template: 'kinetic', text: 'Jangan jawab ketukan ketiga.' });

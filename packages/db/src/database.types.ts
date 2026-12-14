@@ -627,6 +627,112 @@ export type Database = {
           },
         ];
       };
+      pipelines: {
+        Row: {
+          attempts: Json;
+          budget: number;
+          created_at: string;
+          episode_id: string;
+          error: string | null;
+          finished_at: string | null;
+          id: string;
+          input: Json;
+          job_id: string | null;
+          kind: string;
+          locked_until: string | null;
+          log: Json;
+          project_id: string;
+          render_id: string | null;
+          spent: number;
+          status: string;
+          step: string;
+          updated_at: string;
+          user_id: string;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: Json;
+          budget: number;
+          created_at?: string;
+          episode_id: string;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          input?: Json;
+          job_id?: string | null;
+          kind: string;
+          locked_until?: string | null;
+          log?: Json;
+          project_id: string;
+          render_id?: string | null;
+          spent?: number;
+          status?: string;
+          step?: string;
+          updated_at?: string;
+          user_id: string;
+          workspace_id: string;
+        };
+        Update: {
+          attempts?: Json;
+          budget?: number;
+          created_at?: string;
+          episode_id?: string;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          input?: Json;
+          job_id?: string | null;
+          kind?: string;
+          locked_until?: string | null;
+          log?: Json;
+          project_id?: string;
+          render_id?: string | null;
+          spent?: number;
+          status?: string;
+          step?: string;
+          updated_at?: string;
+          user_id?: string;
+          workspace_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'pipelines_episode_id_fkey';
+            columns: ['episode_id'];
+            isOneToOne: false;
+            referencedRelation: 'episodes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'pipelines_job_id_fkey';
+            columns: ['job_id'];
+            isOneToOne: false;
+            referencedRelation: 'jobs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'pipelines_project_id_fkey';
+            columns: ['project_id'];
+            isOneToOne: false;
+            referencedRelation: 'projects';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'pipelines_render_id_fkey';
+            columns: ['render_id'];
+            isOneToOne: false;
+            referencedRelation: 'renders';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'pipelines_workspace_id_fkey';
+            columns: ['workspace_id'];
+            isOneToOne: false;
+            referencedRelation: 'workspaces';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       platform_secrets: {
         Row: {
           encrypted_value: string;
@@ -1741,6 +1847,16 @@ export type Database = {
         };
       };
       compute_cost: { Args: { p_billing?: Json; p_items: Json }; Returns: Json };
+      claim_pipeline: {
+        Args: { p_id: string; p_seconds?: number };
+        Returns: Database['public']['Tables']['pipelines']['Row'][];
+        SetofOptions: {
+          from: '*';
+          to: 'pipelines';
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       credit_topup: {
         Args: {
           p_amount: number;
@@ -1871,7 +1987,7 @@ export type Database = {
       billing_mode: 'saldo' | 'byok';
       connection_status: 'active' | 'expired' | 'revoked' | 'error';
       episode_status: 'draft' | 'script' | 'storyboard' | 'render' | 'edit' | 'ready' | 'published';
-      film_format: 'microdrama' | 'film_pendek' | 'serial' | 'dokumenter' | 'iklan' | 'animasi';
+      film_format: 'microdrama' | 'film_pendek' | 'serial' | 'dokumenter' | 'iklan' | 'animasi' | 'explainer';
       job_status: 'queued' | 'running' | 'succeeded' | 'failed' | 'refunded' | 'canceled';
       job_type: 'text' | 'image' | 'video' | 'vo' | 'stt' | 'render' | 'publish' | 'moderation';
       ledger_type: 'topup' | 'usage' | 'refund' | 'expire' | 'adjustment';
@@ -1998,7 +2114,7 @@ export const Constants = {
       billing_mode: ['saldo', 'byok'],
       connection_status: ['active', 'expired', 'revoked', 'error'],
       episode_status: ['draft', 'script', 'storyboard', 'render', 'edit', 'ready', 'published'],
-      film_format: ['microdrama', 'film_pendek', 'serial', 'dokumenter', 'iklan', 'animasi'],
+      film_format: ['microdrama', 'film_pendek', 'serial', 'dokumenter', 'iklan', 'animasi', 'explainer'],
       job_status: ['queued', 'running', 'succeeded', 'failed', 'refunded', 'canceled'],
       job_type: ['text', 'image', 'video', 'vo', 'stt', 'render', 'publish', 'moderation'],
       ledger_type: ['topup', 'usage', 'refund', 'expire', 'adjustment'],

@@ -62,7 +62,7 @@ export async function completeOnboarding(_: ActionState, form: FormData): Promis
 
 const projectSchema = z.object({
   title: z.string().trim().min(1, 'Judul wajib').max(120),
-  format: z.enum(['microdrama', 'film_pendek', 'serial', 'dokumenter', 'iklan', 'animasi']),
+  format: z.enum(['microdrama', 'film_pendek', 'serial', 'dokumenter', 'iklan', 'animasi', 'explainer']),
   genre: z.string().trim().min(2).max(30),
   aspect: z.enum(['9:16', '16:9', '1:1']),
   style: z.string().trim().min(2).max(60).refine((s) => VISUAL_STYLES.some((v) => v.id === s), 'Gaya visual tidak dikenal'),

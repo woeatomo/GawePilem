@@ -19,6 +19,8 @@ export const mediaJobSchema = z.discriminatedUnion('kind', [
   /** Sinkron statistik & analitik YouTube satu akun (tanpa biaya kredit). */
   z.object({ kind: z.literal('metrics'), jobId: id, workspaceId: uuid, socialAccountId: uuid }),
   z.object({ kind: z.literal('expire'), jobId: id, workspaceId: z.string() }),
+  /** Giliran produksi otomatis: Worker memanggil web (/api/internal/pipeline-tick) lalu menjadwalkan giliran berikutnya. */
+  z.object({ kind: z.literal('pipeline'), jobId: id, workspaceId: uuid, pipelineId: uuid, delaySec: z.number().int().min(0).max(900).optional(), fails: z.number().int().min(0).max(100).optional() }),
 ]);
 export type MediaJobData = z.infer<typeof mediaJobSchema>;
 

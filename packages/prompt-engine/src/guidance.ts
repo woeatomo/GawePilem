@@ -40,6 +40,12 @@ export const FORMAT_GUIDE: Partial<Record<FilmFormat, string>> & { default: stri
   dokumenter: `Dokumenter pendek: narasi voice over yang akurat, sumber jelas, visual ilustratif. Tandai rekonstruksi sebagai ilustrasi.`,
   iklan: `Iklan naratif 30–90 detik: masalah → momen → solusi, produk hadir alami, tanpa klaim berlebihan.`,
   animasi: `Animasi: manfaatkan visual yang tidak mungkin di live action, tetap konsisten gaya.`,
+  explainer: `[EXPLAINER] Video explainer animasi dengan satu narator (tanpa tokoh yang berdialog).
+- Hook di 3 detik pertama: pertanyaan, klaim mengejutkan, atau angka. Satu gagasan per scene, alur sebab-akibat yang jelas.
+- Seluruh suara adalah narasi. Di naskah, setiap kalimat narasi ditulis di bawah cue NARATOR (1–2 kalimat per cue, maks 25 kata), diselingi paragraf aksi yang menggambarkan ilustrasi di layar.
+- Heading scene: "INT. ILUSTRASI - <judul segmen>". Jangan menulis tokoh lain yang berbicara.
+- Fakta, angka, tahun, dan nama tempat HANYA dari hasil riset di konteks. Jangan mengarang data; kalau ragu, tulis tanpa angka.
+- Bahasa lisan yang hangat dan jelas, kalimat pendek. Akhiri dengan rangkuman satu kalimat dan ajakan yang wajar (tanpa "like & subscribe" berlebihan).`,
   default: `Tulis untuk tayangan video pendek yang padat.`,
 };
 

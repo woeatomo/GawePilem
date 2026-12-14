@@ -131,11 +131,105 @@ export const SAMPLE_META: PublishMeta = {
   tiktok: { caption: 'Tiga ketukan jam 3 pagi. Kamu bakal jawab? Eps 3 Kamar 7', hashtags: ['#kamar7', '#horor', '#ceritahoror', '#microdrama'] },
 };
 
+/** Contoh explainer animasi (mode mock): "Kenapa langit biru?", satu narator, tanpa tokoh berdialog. */
+export const SAMPLE_EXPLAINER_RESEARCH = `Inti penjelasan:
+- Cahaya matahari tampak putih, padahal terdiri dari banyak warna dengan panjang gelombang berbeda.
+- Saat masuk atmosfer, cahaya menabrak molekul udara yang jauh lebih kecil dari panjang gelombangnya.
+- Cahaya bergelombang pendek (biru) dihamburkan jauh lebih kuat daripada merah: hamburan Rayleigh.
+- Cahaya biru yang terhambur datang dari segala arah langit, jadi langit tampak biru.
+Fakta & angka:
+- Cahaya biru (±450 nm) terhambur sekitar 4 kali lebih kuat daripada merah (±700 nm) [pasti] (hamburan Rayleigh, buku fisika dasar).
+- Kekuatan hamburan sebanding dengan 1/λ⁴ [pasti] (Lord Rayleigh, 1871).
+- Saat senja cahaya menempuh atmosfer lebih tebal sehingga biru habis terhambur dan tersisa jingga-merah [pasti].
+Analogi visual:
+- Bola-bola kecil (molekul udara) yang memantulkan bola biru ke segala arah, sementara bola merah lewat lurus.
+Hook 3 detik pertama:
+- "Langit sebenarnya tidak berwarna biru."
+Hindari:
+- Mengatakan langit biru karena memantulkan laut (miskonsepsi).`;
+
+export const SAMPLE_EXPLAINER_OUTLINE: OutlineOutput = {
+  episodeTitle: 'Kenapa Langit Biru?',
+  synopsis: 'Penjelasan singkat hamburan Rayleigh: kenapa siang hari langit biru dan senja berwarna jingga.',
+  hook: 'Langit sebenarnya tidak berwarna biru.',
+  cliffhanger: 'Lalu kenapa langit di Mars justru kemerahan?',
+  scenes: [
+    { heading: 'INT. ILUSTRASI - CAHAYA PUTIH', summary: 'Hook, lalu cahaya matahari terdiri dari banyak warna.', characters: ['Narator'], estimatedSec: 12 },
+    { heading: 'INT. ILUSTRASI - HAMBURAN', summary: 'Molekul udara menghamburkan biru 4 kali lebih kuat dari merah.', characters: ['Narator'], estimatedSec: 14 },
+    { heading: 'INT. ILUSTRASI - SENJA', summary: 'Senja jingga karena jalur cahaya lebih panjang. Rangkuman.', characters: ['Narator'], estimatedSec: 12 },
+  ],
+};
+
+export const SAMPLE_EXPLAINER_SCENES = [
+  `INT. ILUSTRASI - CAHAYA PUTIH
+
+Matahari terbit di atas kota kecil, sinarnya putih terang.
+
+NARATOR
+Langit sebenarnya tidak berwarna biru.
+
+Sinar matahari terurai seperti pelangi melewati prisma.
+
+NARATOR
+Cahaya matahari yang tampak putih itu terdiri dari banyak warna.`,
+  `INT. ILUSTRASI - HAMBURAN
+
+Cahaya warna-warni masuk ke atmosfer yang penuh molekul udara kecil.
+
+NARATOR
+Saat masuk atmosfer, cahaya menabrak molekul udara yang sangat kecil.
+
+Cahaya biru memantul ke segala arah, cahaya merah lewat lurus.
+
+NARATOR
+Cahaya biru dihamburkan sekitar empat kali lebih kuat daripada cahaya merah.`,
+  `INT. ILUSTRASI - SENJA
+
+Matahari rendah di cakrawala, cahaya menempuh lapisan udara yang tebal.
+
+NARATOR
+Saat senja, cahaya menempuh udara lebih tebal, birunya habis terhambur.
+
+NARATOR
+Jadi langit biru karena udara menyebarkan cahaya biru ke seluruh langit.`,
+];
+
+/** Shot list explainer per scene: satu shot per kalimat narasi, tanpa video AI. */
+export function sampleExplainerShots(sceneNo: number): ShotlistOutput {
+  const lines = (SAMPLE_EXPLAINER_SCENES[(sceneNo - 1) % SAMPLE_EXPLAINER_SCENES.length] ?? '')
+    .split('NARATOR\n')
+    .slice(1)
+    .map((x) => x.split('\n')[0]!.trim());
+  const moves = ['push_in', 'pan_right', 'pull_out', 'tilt_up'] as const;
+  return {
+    shots: lines.map((dialog, i) => {
+      const words = dialog.split(/\s+/).length;
+      const base = {
+        sceneNo, shotType: (i === 0 ? 'WS' : 'MS') as 'WS' | 'MS', camera: 'pelan', durationSec: Math.max(2.5, Math.round((words / 2.6) * 10) / 10),
+        description: dialog, characters: [], dialog, imagePrompt: `Simple flat illustration: ${dialog}`, motionPrompt: '', cameraMove: moves[(sceneNo + i) % moves.length]!,
+      };
+      // Scene 2 kalimat ke-2 memuat angka dari riset (4x): jadikan motion graphic angka besar.
+      if (sceneNo === 2 && i === 1)
+        return { ...base, motionType: 'graphic' as const, graphic: { template: 'stat' as const, value: 4, decimals: 0, suffix: '×', label: 'biru terhambur lebih kuat daripada merah', source: 'Hamburan Rayleigh', theme: 'malam' as const, backdrop: 'solid' as const } };
+      return { ...base, motionType: 'camera' as const };
+    }),
+  };
+}
+
 /** Responder untuk MockScriptAI: membaca penanda [stage:x] di system prompt. */
 export function mockResponder(req: { messages: ChatMessage[] }): string {
   const sys = req.messages.find((m) => m.role === 'system')?.content ?? '';
   const user = req.messages.filter((m) => m.role === 'user').at(-1)?.content ?? '';
   const stage = /\[stage:(\w+)\]/.exec(sys)?.[1];
+  if (user.includes('[EXPLAINER]')) {
+    if (stage === 'research') return SAMPLE_EXPLAINER_RESEARCH;
+    if (stage === 'outline') return JSON.stringify(SAMPLE_EXPLAINER_OUTLINE);
+    if (stage === 'scene') {
+      const n = Number(/Tulis scene (\d+)/.exec(user)?.[1] ?? 1);
+      return SAMPLE_EXPLAINER_SCENES[(n - 1) % SAMPLE_EXPLAINER_SCENES.length]!;
+    }
+    if (stage === 'shotlist') return JSON.stringify(sampleExplainerShots(Number(/HANYA scene (\d+)/.exec(user)?.[1] ?? 1)));
+  }
   switch (stage) {
     case 'research':
       return SAMPLE_RESEARCH;

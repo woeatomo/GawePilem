@@ -5,7 +5,7 @@ export const STAGES = ['research', 'characters', 'outline', 'scene', 'rewrite', 
 export const stageSchema = z.enum(STAGES);
 export type Stage = z.infer<typeof stageSchema>;
 
-export const FORMATS = ['microdrama', 'film_pendek', 'serial', 'dokumenter', 'iklan', 'animasi'] as const;
+export const FORMATS = ['microdrama', 'film_pendek', 'serial', 'dokumenter', 'iklan', 'animasi', 'explainer'] as const;
 export type FilmFormat = (typeof FORMATS)[number];
 export const GENRES = ['drama', 'horor', 'thriller', 'komedi', 'romance', 'action', 'sci-fi', 'fantasi', 'misteri', 'sejarah', 'religi', 'anak'] as const;
 export type Genre = (typeof GENRES)[number];
@@ -62,8 +62,10 @@ export const shotDraftSchema = z.object({
   dialog: z.string().trim().max(400).nullable().default(null),
   imagePrompt: trimmed(800),
   motionPrompt: z.string().trim().max(300).default(''),
-  /** 'ai' = image-to-video berbayar; 'camera' = gerak kamera dari frame kunci (gratis). */
-  motionType: z.preprocess((v) => (v === 'camera' ? 'camera' : 'ai'), z.enum(['ai', 'camera'])).default('ai'),
+  /** 'ai' = image-to-video berbayar; 'camera' = gerak kamera dari frame kunci (gratis); 'graphic' = motion graphic (gratis). */
+  motionType: z.preprocess((v) => (v === 'camera' || v === 'graphic' ? v : 'ai'), z.enum(['ai', 'camera', 'graphic'])).default('ai'),
+  /** Isi motion graphic untuk motionType 'graphic'; tidak valid = diabaikan (shot jatuh ke gerak kamera). */
+  graphic: graphicSpecSchema.optional().catch(undefined),
   cameraMove: z.preprocess((v) => (typeof v === 'string' && (CAMERA_MOVES as readonly string[]).includes(v) ? v : 'push_in'), z.enum(CAMERA_MOVES)).default('push_in'),
 });
 export type ShotDraft = z.infer<typeof shotDraftSchema>;

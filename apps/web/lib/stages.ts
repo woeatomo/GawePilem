@@ -12,7 +12,7 @@ export type StageId = (typeof STAGES)[number]['id'];
 export type StageStatus = 'todo' | 'wip' | 'done';
 
 export const FORMAT_LABEL: Record<string, string> = {
-  microdrama: 'Microdrama vertikal', film_pendek: 'Film pendek', serial: 'Serial episodik', dokumenter: 'Dokumenter pendek', iklan: 'Iklan naratif', animasi: 'Animasi',
+  microdrama: 'Microdrama vertikal', film_pendek: 'Film pendek', serial: 'Serial episodik', dokumenter: 'Dokumenter pendek', iklan: 'Iklan naratif', animasi: 'Animasi', explainer: 'Explainer animasi',
 };
 export const GENRE_OPTIONS = ['horor', 'drama', 'thriller', 'misteri', 'romance', 'komedi', 'action', 'sci-fi', 'fantasi', 'sejarah', 'religi', 'anak'];
 

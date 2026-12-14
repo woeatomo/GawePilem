@@ -7,6 +7,7 @@ import { ffmpegPoll, render } from './handlers/render';
 import { publish } from './handlers/publish';
 import { expireCredits, expireSubscriptions, purgeWorkspaceMedia } from './handlers/maintenance';
 import { scheduleMetrics, syncMetrics } from './handlers/metrics';
+import { pipelineTick, sweepPipelines } from './handlers/pipeline';
 import { serveMedia } from './storage';
 
 function tokenOk(header: string | null, token: string): boolean {
@@ -43,6 +44,8 @@ async function handle(env: Env, msg: JobMessage) {
       return purgeWorkspaceMedia(ctx, msg.workspaceId);
     case 'expire':
       return expireCredits(ctx);
+    case 'pipeline':
+      return pipelineTick(ctx, msg);
   }
 }
 
@@ -69,7 +72,8 @@ export default {
       // Hanya jenis job publik; pesan internal (poll) tidak bisa dikirim dari luar.
       const p = mediaJobSchema.safeParse(raw);
       if (!p.success) return Response.json({ error: 'invalid_job', detail: p.error.issues[0]?.message }, { status: 400 });
-      await env.JOBS.send(p.data);
+      const delay = p.data.kind === 'pipeline' ? p.data.delaySec : undefined;
+      await env.JOBS.send(p.data, delay ? { delaySeconds: delay } : undefined);
       return Response.json({ ok: true }, { status: 202 });
     }
     return Response.json({ error: 'not_found' }, { status: 404 });
@@ -98,6 +102,6 @@ export default {
 
   async scheduled(c, env, ctx): Promise<void> {
     const x = makeCtx(env);
-    ctx.waitUntil(c.cron === '0 19 * * *' ? expireCredits(x) : Promise.all([expireSubscriptions(x), scheduleMetrics(x)]));
+    ctx.waitUntil(c.cron === '0 19 * * *' ? expireCredits(x) : Promise.all([expireSubscriptions(x), scheduleMetrics(x), sweepPipelines(x)]));
   },
 } satisfies ExportedHandler<Env, JobMessage>;

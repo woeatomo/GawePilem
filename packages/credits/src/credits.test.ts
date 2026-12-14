@@ -4,6 +4,9 @@ import {
   AI_PROFILE_META,
   detectProfile,
   episodeEstimate,
+  explainerEstimate,
+  explainerQuantities,
+  pipelineBudget,
   findOffer,
   PLAN_OFFERS,
   buildRateTable,
@@ -231,6 +234,23 @@ describe('paket & mode AI', () => {
     expect(t('seimbang')).toBeLessThan(t('gacor'));
     const full = episodeEstimate({ minutes: 20, aiShare: 1 }, AI_PROFILE_META.seimbang.tiers, SEED_RATES).total;
     expect(t('seimbang')).toBeLessThan(full * 0.55);
+  });
+
+  it('explainer otomatis: tanpa video AI, durasi dibatasi 30 dtk–10 mnt, budget = estimasi + 50%', () => {
+    const q = explainerQuantities(60);
+    expect(q).toEqual({ naskah: 8, image: 12, video: 0, vo: 0.9 });
+    expect(explainerQuantities(5)).toEqual(explainerQuantities(30));
+    expect(explainerQuantities(99999)).toEqual(explainerQuantities(600));
+    const e = explainerEstimate(60, AI_PROFILE_META.seimbang.tiers, SEED_RATES);
+    expect(e.lines.some((l) => l.category === 'video')).toBe(false);
+    // 8×5 naskah + 12×6 gambar + 0,9 mnt VO × 26 (prorata, dibulatkan ke atas per baris)
+    expect(e.total).toBe(8 * 5 + 12 * 6 + Math.ceil(0.9 * 26));
+    // Explainer 1 menit jauh lebih murah dari 1 menit cerita hybrid.
+    expect(e.total).toBeLessThan(episodeEstimate({ minutes: 1, aiShare: 0.4 }, AI_PROFILE_META.seimbang.tiers, SEED_RATES).total);
+    expect(pipelineBudget(e.total)).toBe(Math.ceil(e.total * 1.5));
+    // Gambar pakai key sendiri (BYOK): tidak memotong saldo.
+    const byok = explainerEstimate(60, AI_PROFILE_META.seimbang.tiers, SEED_RATES, { image: 'byok' });
+    expect(byok.total).toBe(e.total - 12 * 6);
   });
 
   it('paket serial menutup jumlah episode yang dijanjikan & lebih murah per kredit dari top-up', () => {

@@ -40,6 +40,30 @@ Hindari:
 Singkat dan padat. Jangan menulis naskah.`,
   },
   {
+    stage: 'research', genre: '*', format: 'explainer', version: 1, weight: 100,
+    body: `[EXPLAINER] Kamu peneliti untuk video explainer berbahasa {{language}}.
+Tugas: kumpulkan bahan untuk menjelaskan topik berikut secara akurat dan menarik.
+
+TOPIK:
+{{topic}}
+
+Genre: {{genre}} · Gaya visual: {{style}}
+
+Tulis dalam Markdown dengan bagian persis berikut (judul diakhiri titik dua):
+Inti penjelasan:
+- 3–5 poin urut sebab-akibat yang harus dipahami penonton.
+Fakta & angka:
+- 3–6 poin. Tiap poin: fakta, angka/tahun bila ada, dan sumber umum (lembaga, buku, ensiklopedia). Tandai [pasti] untuk pengetahuan umum yang mapan, [cek] untuk angka yang bisa berubah atau kamu ragu. Jangan mengarang angka atau sumber.
+Analogi visual:
+- 2–3 perumpamaan sederhana yang mudah digambar.
+Hook 3 detik pertama:
+- 3 opsi kalimat pembuka.
+Hindari:
+- 2–3 miskonsepsi umum atau risiko menyesatkan.
+
+Singkat dan padat. Jangan menulis naskah.`,
+  },
+  {
     stage: 'characters', genre: '*', format: '*', version: 1, weight: 100,
     body: `Kamu penulis serial dan perancang karakter.
 Dari riset dan ide di konteks, buat logline, premis, dan {{count}} karakter utama yang orisinal.
@@ -125,6 +149,29 @@ Aturan:
 
 Balas HANYA JSON:
 {"shots": [{"sceneNo": number, "shotType": string, "camera": string, "durationSec": number, "description": string, "characters": string[], "dialog": string|null, "imagePrompt": string, "motionPrompt": string, "motionType": "ai"|"camera", "cameraMove": string}]}`,
+  },
+  {
+    stage: 'shotlist', genre: '*', format: 'explainer', version: 1, weight: 100,
+    body: `[EXPLAINER] Kamu sutradara video explainer animasi. Pecah naskah narasi menjadi shot list untuk rasio {{aspect}}, gaya visual "{{style}}".
+Cakupan: {{scope}}.
+
+{{styleGuide}}
+
+Aturan:
+- Satu shot = satu kalimat narasi. "dialog" berisi kalimat narasi itu PERSIS seperti di naskah (tanpa nama NARATOR). Setiap kalimat narasi harus punya tepat satu shot, urut.
+- Durasi tiap shot = perkiraan waktu bicara kalimatnya (±2,6 kata per detik), minimal 2,5 detik, maks 10. Total mendekati {{targetSec}} detik.
+- characters selalu [] (narator tidak tampil).
+- TIDAK ADA video AI: motionType hanya "camera" atau "graphic".
+- "camera": ilustrasi yang menggambarkan isi kalimat. imagePrompt dalam bahasa Inggris, gaya "{{style}}", komposisi sederhana dengan satu fokus visual, ruang kosong di sepertiga bawah untuk subtitle, tanpa teks di gambar. Variasikan cameraMove (push_in, pull_out, pan_left, pan_right, tilt_up, tilt_down, static); jangan sama berturut-turut.
+- "graphic": dipakai saat kalimat memuat angka atau perbandingan yang ADA di riset, atau kalimat kunci yang ingin ditekankan (maks ±30% shot). Isi "graphic" dengan salah satu bentuk:
+  {"template":"stat","value":number,"decimals":0|1|2,"prefix"?:string,"suffix"?:string,"label":string,"source"?:string}
+  {"template":"kinetic","text":string (maks 12 kata, *kata kunci* diberi bintang)}
+  {"template":"bars","title"?:string,"unit"?:string,"decimals":0|1|2,"items":[{"label":string,"value":number}],"source"?:string}
+  JANGAN mengarang angka atau sumber. Tanpa data dari riset, pakai "kinetic". Untuk shot "graphic", imagePrompt tetap diisi (dipakai bila latar memakai ilustrasi).
+- shotType: WS untuk pembuka/establishing, MS/CU/INSERT untuk detail. camera: deskripsi singkat gerak kamera.
+
+Balas HANYA JSON:
+{"shots": [{"sceneNo": number, "shotType": string, "camera": string, "durationSec": number, "description": string, "characters": [], "dialog": string, "imagePrompt": string, "motionPrompt": "", "motionType": "camera"|"graphic", "cameraMove": string, "graphic"?: object}]}`,
   },
   {
     stage: 'continuity', genre: '*', format: '*', version: 1, weight: 100,

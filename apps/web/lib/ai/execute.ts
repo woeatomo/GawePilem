@@ -387,7 +387,7 @@ async function persistText(action: ActionId, p: Record<string, unknown>, b: Proj
   await saveScript(s, b, content, action === 'scene' ? `AI menulis scene ${n}` : `AI menulis ulang scene ${n}: ${p.instruction as string}`);
 }
 
-const VOICE_FOR_HINT: Record<string, string> = {
+export const VOICE_FOR_HINT: Record<string, string> = {
   perempuan_lembut: 'EXAVITQu4vr4xnSDxMaL',
   perempuan_matang: 'XrExE9yKIg1WjnnlVkGX',
   laki_hangat: 'TX3LPaxmHKxFdv7VOQHJ',
@@ -442,7 +442,10 @@ async function persistStructured(action: ActionId, p: Record<string, unknown>, b
         return {
           episode_id: b.episode.id, workspace_id: ws, scene_no: sceneNo, order_index: idx, shot_type: sh.shotType, camera: sh.camera,
           duration_sec: sh.durationSec, description: sh.description, dialog: sh.dialog,
-          prompt: JSON.stringify({ image: sh.imagePrompt, motion: sh.motionPrompt }), motion: sh.motionType, camera_move: sh.cameraMove,
+          prompt: JSON.stringify({ image: sh.imagePrompt, motion: sh.motionPrompt }), camera_move: sh.cameraMove,
+          // Shot motion graphic tanpa isi yang valid jatuh ke gerak kamera dari frame kunci.
+          motion: sh.motionType === 'graphic' && !sh.graphic ? 'camera' : sh.motionType,
+          graphic: sh.motionType === 'graphic' && sh.graphic ? (sh.graphic as unknown as Json) : null,
           character_ids: sh.characters.map((n) => byName.get(n.toLowerCase())).filter((x): x is string => Boolean(x)),
         };
       });

@@ -63,6 +63,45 @@ export function episodeEstimate(a: EpisodeAssumptions, tiers: Record<Category, T
   return estimate((Object.keys(q) as Category[]).map((c) => ({ category: c, tier: tiers[c], quantity: q[c], billingMode: 'saldo' as const })), rates);
 }
 
+/** Batas durasi video explainer otomatis (detik). */
+export const EXPLAINER_MIN_SEC = 30;
+export const EXPLAINER_MAX_SEC = 600;
+
+/**
+ * Perkiraan kebutuhan video explainer otomatis: riset + outline + (tulis + shot list) per scene
+ * (±1 scene per 20 detik), ilustrasi ±1 per 4,5 detik dengan ±25% shot berupa motion graphic tanpa gambar,
+ * narasi ±90% durasi, TANPA video AI. Cadangan retake 15% untuk gambar.
+ */
+export function explainerQuantities(durationSec: number): Record<Category, number> {
+  const sec = Math.min(EXPLAINER_MAX_SEC, Math.max(EXPLAINER_MIN_SEC, durationSec));
+  const scenes = Math.min(30, Math.max(2, Math.ceil(sec / 20)));
+  return {
+    naskah: 2 + scenes * 2,
+    image: Math.ceil((sec / 4.5) * 0.75 * 1.15),
+    video: 0,
+    vo: Math.round(((sec * 0.9) / 60) * 100) / 100,
+  };
+}
+
+export function explainerEstimate(
+  durationSec: number,
+  tiers: Record<Category, Tier>,
+  rates: RateTable,
+  /** Kategori BYOK tidak memotong saldo (tetap tampil di estimasi dengan biaya 0). */
+  modes: Partial<Record<Category, 'saldo' | 'byok'>> = {},
+): Estimate {
+  const q = explainerQuantities(durationSec);
+  return estimate((Object.keys(q) as Category[]).filter((c) => q[c] > 0).map((c) => ({ category: c, tier: tiers[c], quantity: q[c], billingMode: modes[c] ?? 'saldo' })), rates);
+}
+
+/**
+ * Batas kredit yang disetujui untuk produksi otomatis: estimasi + 50% cadangan (scene/shot bisa
+ * lebih banyak dari perkiraan, generate ulang yang gagal). Pipeline berhenti sebelum melewatinya.
+ */
+export function pipelineBudget(estimateTotal: number): number {
+  return Math.ceil(estimateTotal * 1.5);
+}
+
 // ---------------------------------------------------------------------------
 // Katalog paket & langganan. Harga prabayar per periode (QRIS/VA/e-wallet tidak auto-debit):
 // perpanjangan diingatkan di aplikasi. Kredit paket langsung masuk dan berlaku 12 bulan (FIFO).
