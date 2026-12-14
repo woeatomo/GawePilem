@@ -7,9 +7,8 @@ import type { Session } from '../auth';
 import { loadPublicSettings, loadRates } from '../settings';
 import { supabaseAdmin } from '../supabase/server';
 import { kickPipeline } from './run';
+import { EXPLAINER_GENRES } from './stages';
 
-/** Topik explainer yang didukung (genre bebas di DB; ini pilihan di form). */
-export const EXPLAINER_GENRES = ['edukasi', 'sains', 'sejarah', 'teknologi', 'bisnis', 'kesehatan', 'anak'] as const;
 
 export const explainerFormSchema = z.object({
   topic: z.string().trim().min(10, 'Tulis topik minimal 10 karakter').max(2000),

@@ -72,6 +72,8 @@ Riset → Cerita & karakter → Naskah → Storyboard → Produksi visual → Au
 
 Durasi episode bebas, maksimal **20 menit** (dijaga di form, server, dan constraint DB). Episode panjang ditulis dan dipecah jadi shot **per scene** (aksi batch berurutan, satu konfirmasi biaya total).
 
+**Produksi otomatis** (`/otomatis`, tabel `pipelines`): kreator mengisi topik, menyetujui estimasi penuh sekali (`explainerEstimate`, batas = `pipelineBudget` 1,5×), lalu pipeline berjalan sendiri sampai MP4. Perencana murni `apps/web/lib/pipeline/plan.ts` memilih SATU langkah dari kondisi project; runner `advancePipeline` (kunci `claim_pipeline`, aksi lewat `executeAction` dengan idempotency `pl:<id>:<langkah>:<percobaan>`, dijeda sebelum melewati budget) dipanggil Worker job lewat pesan `pipeline` → `POST /api/internal/pipeline-tick` (Bearer `WORKER_TOKEN`); cron Worker menyambung loop yang putus. Format `explainer`: narator suara saja, shot hanya gerak kamera/motion graphic (tanpa video AI), ilustrasi yang gagal terus diganti teks kinetik.
+
 Kreator bisa review, edit, dan generate ulang di setiap tahap. Hasil tiap tahap disimpan sebagai aset project dan dipakai ulang lintas episode. Karakter (reference image multi-sudut + voice_id) **dikunci** dan wajib dipakai di setiap generate gambar, video, dan VO.
 
 ## Aturan kredit (wajib dipatuhi)
@@ -235,8 +237,9 @@ Fitur AI editor: rakit otomatis dari shot list + VO, edit dengan perintah teks, 
 - [x] Halaman paket & langganan (prabayar), mode AI Hemat/Seimbang/Gacor, kit promosi + Shorts dari kandidat AI
 - [x] Publish terjadwal (YouTube `publishAt`, Pro+, slot cepat WIB) + analitik ringan `/analitik` (statistik video & channel, retensi & jam tonton via YouTube Analytics, progres syarat monetisasi, saran per video; sinkron tiap 6 jam di Worker job)
 - [ ] Cross-post (menunggu integrasi TikTok)
+- [x] Produksi otomatis video explainer animasi (`/otomatis`): satu konfirmasi biaya, riset → narasi → ilustrasi → VO narator → animasi kamera/motion graphic → MP4 tanpa berhenti
 
 ### Fase 4: Scale
-- [ ] Series autopilot, format 16:9 panjang dengan reframe, marketplace template, workspace tim
+- [ ] Autopilot episode cerita (pakai mesin `pipelines` yang sama, kind `story`), series autopilot, format 16:9 panjang dengan reframe, marketplace template, workspace tim
 
 Kerjakan per item kecil, jalankan tes setelah setiap perubahan, dan perbarui checklist ini.

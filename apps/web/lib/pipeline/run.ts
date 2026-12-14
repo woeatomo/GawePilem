@@ -7,6 +7,7 @@ import { loadProject } from '../project';
 import { enqueueMedia } from '../queue';
 import { bestQuality, RenderError, startRender } from '../render';
 import { supabaseAdmin } from '../supabase/server';
+import type { LogEntry } from './stages';
 import { MAX_ATTEMPTS, NARRATOR_NAME, nextStep, type DbOp, type PipelineKind, type PlanStep } from './plan';
 
 /** Masukan kreator yang disimpan di pipelines.input. */
@@ -15,13 +16,6 @@ export const pipelineInputSchema = z.object({
   durationSec: z.number().int().min(30).max(600),
 });
 
-export interface LogEntry {
-  t: string;
-  key: string;
-  label: string;
-  ok: boolean;
-  msg?: string;
-}
 
 export interface TickResult {
   /** true = pipeline masih berjalan, panggil lagi setelah delaySec. */

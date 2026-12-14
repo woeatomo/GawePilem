@@ -28,6 +28,9 @@ export function StageNav({ projectId, status, episode, active, superadmin }: { p
       <Link href="/studio" className={active === 'studio' ? 'on' : ''}>
         <span className="ico">▦</span>Semua project
       </Link>
+      <Link href="/otomatis" className={active === 'otomatis' ? 'on' : ''}>
+        <span className="ico">⚡</span>Produksi otomatis
+      </Link>
       <Link href="/saldo" className={active === 'saldo' ? 'on' : ''}>
         <span className="ico">◎</span>Saldo & tarif
       </Link>

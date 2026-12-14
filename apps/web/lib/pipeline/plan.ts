@@ -139,25 +139,4 @@ export function nextStep(p: PlanInput): PlanStep {
   return step;
 }
 
-/** Urutan tahap untuk indikator progres di UI. */
-export const EXPLAINER_STAGES = [
-  { id: 'research', label: 'Riset' },
-  { id: 'script', label: 'Naskah narasi' },
-  { id: 'shots', label: 'Shot list' },
-  { id: 'frames', label: 'Ilustrasi' },
-  { id: 'vo', label: 'Narasi suara' },
-  { id: 'clips', label: 'Animasi' },
-  { id: 'render', label: 'Render' },
-] as const;
-
-/** Petakan kunci langkah ke tahap UI. */
-export function stageOf(key: string): (typeof EXPLAINER_STAGES)[number]['id'] | 'done' {
-  if (key === 'research') return 'research';
-  if (key === 'narrator' || key === 'outline' || key.startsWith('scene:')) return 'script';
-  if (key.startsWith('shotlist:') || key === 'normalize') return 'shots';
-  if (key === 'keyframes' || key === 'approve' || key === 'fallback_graphic') return 'frames';
-  if (key === 'vo' || key === 'fit') return 'vo';
-  if (key === 'clips') return 'clips';
-  if (key === 'render') return 'render';
-  return 'done';
-}
+export { EXPLAINER_STAGES, stageOf } from './stages';
